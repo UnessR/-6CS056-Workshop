@@ -9,6 +9,7 @@ use App\Http\Resources\CourseResource;
 use App\Models\Course;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 
 class CourseController extends Controller
 {
@@ -17,7 +18,9 @@ class CourseController extends Controller
      */
     public function index()
     {
-        return CourseResource::collection(Course::query()->orderBy('name')->paginate(10));
+        $courses = Course::query();
+
+        return CourseResource::collection($courses->orderBy('name')->paginate(10));
     }
 
     /**
@@ -25,7 +28,9 @@ class CourseController extends Controller
      */
     public function store(StoreCourseRequest $request): JsonResponse
     {
-        $course = Course::create($request->validated());
+        Gate::authorize('manage-courses');
+
+        $course = $request->user()->courses()->create($request->validated());
 
         return (new CourseResource($course))
             ->response()
@@ -37,6 +42,8 @@ class CourseController extends Controller
      */
     public function show(Course $course): CourseResource
     {
+        Gate::authorize('view-course', $course);
+
         return new CourseResource($course);
     }
 
@@ -45,6 +52,8 @@ class CourseController extends Controller
      */
     public function update(UpdateCourseRequest $request, Course $course): CourseResource
     {
+        Gate::authorize('manage-course', $course);
+
         $course->update($request->validated());
 
         return new CourseResource($course->refresh());
@@ -55,6 +64,8 @@ class CourseController extends Controller
      */
     public function destroy(Course $course): Response
     {
+        Gate::authorize('manage-course', $course);
+
         $course->delete();
 
         return response()->noContent();

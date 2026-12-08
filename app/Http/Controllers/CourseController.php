@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Course;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -17,7 +19,10 @@ class CourseController extends Controller
         $search = trim((string) $request->query('q', ''));
         $difficulty = (string) $request->query('difficulty', '');
 
-        $courses = Course::query()
+        // Courses are readable by every signed-in user; write access remains admin-only.
+        $query = Course::query();
+
+        $courses = $query
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($query) use ($search) {
                     $query->where('name', 'like', "%{$search}%")
@@ -35,16 +40,34 @@ class CourseController extends Controller
         return view('courses.index', compact('courses', 'search', 'difficulty'));
     }
 
+    public function search(Request $request): JsonResponse
+    {
+        $search = trim((string) $request->query('search', ''));
+        $user = $request->user();
+
+        $query = Course::query();
+
+        if ($search !== '') {
+            $query->where('name', 'like', "%{$search}%");
+        }
+
+        return response()->json($query->latest()->get());
+    }
+
     public function create(): View
     {
+        Gate::authorize('manage-courses');
+
         return view('courses.create', ['course' => new Course(['is_active' => true])]);
     }
 
     public function store(Request $request): RedirectResponse
     {
+        Gate::authorize('manage-courses');
+
         $validated = $request->validate($this->rules());
         $validated['is_active'] = $request->boolean('is_active');
-        $course = Course::create($validated);
+        $course = $request->user()->courses()->create($validated);
 
         return redirect()->route('courses.show', $course)
             ->with('success', "Course {$course->name} was created.");
@@ -52,16 +75,22 @@ class CourseController extends Controller
 
     public function show(Course $course): View
     {
+        Gate::authorize('view-course', $course);
+
         return view('courses.show', compact('course'));
     }
 
     public function edit(Course $course): View
     {
+        Gate::authorize('manage-course', $course);
+
         return view('courses.edit', compact('course'));
     }
 
     public function update(Request $request, Course $course): RedirectResponse
     {
+        Gate::authorize('manage-course', $course);
+
         $validated = $request->validate($this->rules());
         $validated['is_active'] = $request->boolean('is_active');
         $course->update($validated);
@@ -72,6 +101,8 @@ class CourseController extends Controller
 
     public function destroy(Course $course): RedirectResponse
     {
+        Gate::authorize('manage-course', $course);
+
         $course->delete();
 
         return redirect()->route('courses.index')

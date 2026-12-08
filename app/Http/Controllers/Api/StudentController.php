@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 
 class StudentController extends Controller
 {
@@ -26,6 +27,8 @@ class StudentController extends Controller
      */
     public function store(StoreStudentRequest $request): JsonResponse
     {
+        Gate::authorize('manage-students');
+
         return (new StudentResource(Student::create($request->validated())))
             ->response()
             ->setStatusCode(Response::HTTP_CREATED);
@@ -44,6 +47,8 @@ class StudentController extends Controller
      */
     public function update(UpdateStudentRequest $request, Student $student): StudentResource
     {
+        Gate::authorize('manage-students');
+
         $student->update($request->validated());
 
         return new StudentResource($student->refresh());
@@ -54,6 +59,8 @@ class StudentController extends Controller
      */
     public function destroy(Student $student): Response
     {
+        Gate::authorize('manage-students');
+
         $student->delete();
 
         return response()->noContent();
